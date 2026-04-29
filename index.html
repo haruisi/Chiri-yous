@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>地理ルート教材</title>
+  <!-- Canvas表示用：地理ルート教材 -->
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #667085;
+      --line: #d9deea;
+      --accent: #3157d5;
+      --accent-soft: #e9edff;
+      --danger-soft: #fff1f1;
+      --shadow: 0 18px 40px rgba(22, 32, 51, 0.08);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    body {
+      display: block;
+    }
+
+    .app {
+      width: min(980px, 100%);
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-rows: auto auto auto;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: grid;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding-top: 2px;
+      padding-bottom: 4px;
+      background: linear-gradient(180deg, var(--bg) 0%, rgba(246, 247, 251, 0.94) 78%, rgba(246, 247, 251, 0) 100%);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(18px, 3.6vw, 28px);
+      letter-spacing: 0.02em;
+    }
+
+    .small-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mini-btn {
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    .mini-btn:active,
+    .choice:active,
+    .route-btn:active,
+    .crumb:active {
+      transform: scale(0.98);
+    }
+
+    .breadcrumb {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      box-shadow: 0 8px 20px rgba(22, 32, 51, 0.04);
+    }
+
+    .breadcrumb::-webkit-scrollbar {
+      display: none;
+    }
+
+    .crumb {
+      white-space: nowrap;
+      padding: 7px 10px;
+      border-radius: 999px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .separator {
+      color: #98a2b3;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .empty-crumb {
+      color: var(--muted);
+      font-size: 13px;
+      padding-left: 6px;
+    }
+
+    .main {
+      min-height: 0;
+      display: block;
+    }
+
+    .card {
+      min-height: 0;
+      height: auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(16px, 3vw, 26px);
+      display: grid;
+      grid-template-rows: auto auto;
+      gap: 16px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .current-title {
+      margin: 8px 0 0;
+      font-size: clamp(30px, 7vw, 60px);
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+    }
+
+    .description {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: clamp(16px, 3vw, 22px);
+      line-height: 1.75;
+      max-width: 860px;
+    }
+
+    .home-grid {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    .route-btn {
+      min-height: 62px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: #f8f9fc;
+      border: 1px solid var(--line);
+      text-align: left;
+      color: var(--text);
+      display: grid;
+      gap: 4px;
+    }
+
+    .route-title {
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .route-preview {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .choice-area {
+      display: grid;
+      gap: 10px;
+    }
+
+    .choice-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding-left: 4px;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .choice {
+      min-height: 54px;
+      padding: 11px 12px;
+      border-radius: 16px;
+      background: #f8f9fc;
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .choice.no-next {
+      background: var(--danger-soft);
+      color: #9f3a38;
+      cursor: default;
+    }
+
+    .footer {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 0 2px 18px;
+    }
+
+    .progress {
+      height: 8px;
+      background: #e7eaf2;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    @media (max-width: 640px) {
+      .app {
+        padding: 10px;
+        gap: 10px;
+      }
+
+      .small-actions {
+        gap: 6px;
+      }
+
+      .mini-btn {
+        padding: 7px 9px;
+        font-size: 12px;
+      }
+
+      .card {
+        padding: 16px;
+      }
+
+      .description {
+        line-height: 1.65;
+      }
+
+      .choices,
+      .home-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .choice {
+        min-height: 50px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 650px) {
+      .current-title {
+        font-size: clamp(26px, 6vw, 44px);
+      }
+
+      .description {
+        font-size: clamp(14px, 2.4vw, 18px);
+        line-height: 1.55;
+        margin-top: 10px;
+      }
+
+      .choice,
+      .route-btn {
+        min-height: 46px;
+        padding: 9px 10px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .choices,
+      .home-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .title-row {
+        align-items: flex-start;
+      }
+
+      h1 {
+        line-height: 1.15;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="topbar">
+      <div class="title-row">
+        <h1>地理ルート教材</h1>
+        <div class="small-actions">
+          <button class="mini-btn" id="backBtn">1つ戻る</button>
+          <button class="mini-btn" id="homeBtn">最初へ</button>
+        </div>
+      </div>
+      <nav class="breadcrumb" id="breadcrumb" aria-label="現在のルート"></nav>
+    </section>
+
+    <section class="main">
+      <article class="card" id="card"></article>
+    </section>
+
+    <section class="footer">
+      <div class="progress" aria-label="進行度">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div id="countText">0 要素</div>
+    </section>
+  </main>
+
+  <script>
+    const elements = {
+      climate: {
+        title: "気候",
+        description: "気温や降水量の特徴。農業・植生・生活様式に大きく影響する。",
+        next: ["dry_climate", "monsoon", "mediterranean_climate"]
+      },
+      dry_climate: {
+        title: "乾燥帯",
+        description: "降水量が少なく、農業には水の確保が重要になる地域。遊牧や灌漑農業と結びつきやすい。",
+        next: ["irrigation_agriculture", "steppe", "desert"]
+      },
+      irrigation_agriculture: {
+        title: "灌漑農業",
+        description: "河川や地下水などを利用して人工的に水を供給する農業。乾燥地域で重要。",
+        next: ["cotton", "salinization"]
+      },
+      cotton: {
+        title: "綿花",
+        description: "繊維の原料となる作物。高温で日照が多い地域に向き、乾燥地域では灌漑と結びつく。",
+        next: ["salinization", "central_asia"]
+      },
+      salinization: {
+        title: "塩害",
+        description: "土壌中に塩分が集まり、作物が育ちにくくなる現象。乾燥地域の灌漑で起こりやすい。",
+        next: ["aral_sea_problem", "central_asia"]
+      },
+      aral_sea_problem: {
+        title: "アラル海問題",
+        description: "農業用水の大量利用でアラル海が縮小した環境問題。中央アジアの綿花栽培と関連が深い。",
+        next: ["central_asia"]
+      },
+      central_asia: {
+        title: "中央アジア",
+        description: "ユーラシア大陸内陸部の地域。乾燥気候・灌漑農業・綿花栽培と関連して問われやすい。",
+        next: []
+      },
+      steppe: {
+        title: "ステップ",
+        description: "乾燥帯のうち短草草原が広がる地域。遊牧や小麦栽培と結びつきやすい。",
+        next: ["nomadism", "chernozem"]
+      },
+      desert: {
+        title: "砂漠",
+        description: "降水量が極めて少なく、植生が乏しい地域。オアシス農業や遊牧と関係する。",
+        next: ["oasis_agriculture", "nomadism"]
+      },
+      oasis_agriculture: {
+        title: "オアシス農業",
+        description: "乾燥地域で地下水や湧水を利用して行う農業。ナツメヤシなどと結びつく。",
+        next: ["date_palm"]
+      },
+      date_palm: {
+        title: "ナツメヤシ",
+        description: "乾燥地域のオアシス農業で代表的な作物。西アジアや北アフリカと関係が深い。",
+        next: []
+      },
+      nomadism: {
+        title: "遊牧",
+        description: "家畜を連れて移動しながら行う牧畜。乾燥地域や草原地域で成立しやすい。",
+        next: ["sheep_goats"]
+      },
+      sheep_goats: {
+        title: "羊・山羊",
+        description: "乾燥地域や草原地域で飼育されやすい家畜。遊牧と結びつきやすい。",
+        next: []
+      },
+      chernozem: {
+        title: "黒色土",
+        description: "有機物を多く含む肥沃な黒い土壌。ステップ地域に分布し、小麦栽培と関係が深い。",
+        next: ["wheat", "ukraine"]
+      },
+      wheat: {
+        title: "小麦",
+        description: "温帯から乾燥気味の地域で広く栽培される穀物。黒色土や大規模農業と結びつく。",
+        next: ["ukraine"]
+      },
+      ukraine: {
+        title: "ウクライナ",
+        description: "黒色土が広く分布し、小麦などの穀物生産と関連して問われやすい地域。",
+        next: []
+      },
+      monsoon: {
+        title: "モンスーン",
+        description: "季節によって風向が変わる季節風。アジアの降水と農業に大きく関係する。",
+        next: ["high_temperature_rainfall"]
+      },
+      high_temperature_rainfall: {
+        title: "高温多雨",
+        description: "気温が高く降水量も多い自然条件。稲作に適した環境になりやすい。",
+        next: ["rice_cultivation"]
+      },
+      rice_cultivation: {
+        title: "稲作",
+        description: "イネを栽培する農業。高温多雨・水の管理・多くの労働力と関係が深い。",
+        next: ["paddy_field", "intensive_agriculture"]
+      },
+      paddy_field: {
+        title: "水田",
+        description: "水を張ってイネを育てる農地。河川下流部や平野部に広がりやすい。",
+        next: ["high_population_density"]
+      },
+      intensive_agriculture: {
+        title: "集約的農業",
+        description: "限られた土地に多くの労働力や資本を投入する農業。アジアの稲作地域と関係が深い。",
+        next: ["high_population_density"]
+      },
+      high_population_density: {
+        title: "人口密度が高い地域",
+        description: "単位面積あたりの人口が多い地域。稲作地域や河川下流部と重なりやすい。",
+        next: []
+      },
+      mediterranean_climate: {
+        title: "地中海性気候",
+        description: "夏に乾燥し、冬に降水が多い気候。乾燥に強い果樹栽培と結びつく。",
+        next: ["mediterranean_agriculture"]
+      },
+      mediterranean_agriculture: {
+        title: "地中海式農業",
+        description: "地中海性気候に対応した農業。オリーブ・ぶどう・柑橘類などが代表的。",
+        next: ["olive", "grape", "citrus"]
+      },
+      olive: {
+        title: "オリーブ",
+        description: "夏の乾燥に比較的強い樹木作物。地中海沿岸の代表的な作物。",
+        next: []
+      },
+      grape: {
+        title: "ぶどう",
+        description: "地中海式農業の代表的な果樹。ワイン生産とも関係が深い。",
+        next: []
+      },
+      citrus: {
+        title: "柑橘類",
+        description: "温暖な地域で栽培される果樹。地中海式農業の代表的作物の一つ。",
+        next: []
+      },
+      tropical_climate: {
+        title: "熱帯",
+        description: "年間を通して気温が高い地域。熱帯雨林・サバナ・プランテーション農業と結びつきやすい。",
+        next: ["tropical_rainforest", "savanna"]
+      },
+      tropical_rainforest: {
+        title: "熱帯雨林",
+        description: "高温多雨の地域に成立する森林。商品作物の栽培や森林伐採問題と関連する。",
+        next: ["plantation_agriculture", "deforestation"]
+      },
+      savanna: {
+        title: "サバナ",
+        description: "雨季と乾季が明瞭な熱帯草原。牧畜や乾季の水不足と関連して理解する。",
+        next: ["pastoralism", "africa"]
+      },
+      plantation_agriculture: {
+        title: "プランテーション農業",
+        description: "熱帯・亜熱帯で商品作物を大規模に栽培する農業。輸出向け作物と結びつきやすい。",
+        next: ["natural_rubber", "oil_palm", "cacao", "coffee"]
+      },
+      natural_rubber: {
+        title: "天然ゴム",
+        description: "ゴムノキから得られる熱帯の商品作物。高温多雨の地域、とくに東南アジアと関係が深い。",
+        next: ["southeast_asia"]
+      },
+      oil_palm: {
+        title: "油ヤシ",
+        description: "パーム油の原料となる熱帯の商品作物。東南アジアの栽培拡大と森林伐採問題に関係する。",
+        next: ["southeast_asia", "deforestation"]
+      },
+      cacao: {
+        title: "カカオ",
+        description: "チョコレートの原料となる熱帯の商品作物。西アフリカの生産と関連して問われやすい。",
+        next: ["west_africa"]
+      },
+      coffee: {
+        title: "コーヒー",
+        description: "熱帯・亜熱帯の高地などで栽培される商品作物。ブラジルやエチオピアなどと関係する。",
+        next: ["brazil", "ethiopia"]
+      },
+      deforestation: {
+        title: "森林伐採",
+        description: "森林が農地開発や資源利用などで減少すること。熱帯雨林や油ヤシ栽培と関連しやすい。",
+        next: ["oil_palm", "tropical_rainforest"]
+      },
+      southeast_asia: {
+        title: "東南アジア",
+        description: "高温多雨の地域が多く、稲作・天然ゴム・油ヤシ・上座部仏教などと関連する。",
+        next: []
+      },
+      west_africa: {
+        title: "西アフリカ",
+        description: "カカオ生産やサバナ・熱帯気候と関連して問われやすい地域。",
+        next: []
+      },
+      brazil: {
+        title: "ブラジル",
+        description: "南アメリカの大国。コーヒー・熱帯林・大豆・都市など複数分野で問われやすい。",
+        next: []
+      },
+      ethiopia: {
+        title: "エチオピア",
+        description: "東アフリカの国。コーヒーの原産地として扱われることがある。",
+        next: []
+      },
+      africa: {
+        title: "アフリカ",
+        description: "熱帯雨林・サバナ・乾燥帯が広く分布する大陸。農牧業や資源と関連して問われる。",
+        next: []
+      },
+      pastoralism: {
+        title: "牧畜",
+        description: "家畜を飼育して肉・乳・毛などを利用する農業。草原や乾燥地域と結びつきやすい。",
+        next: ["nomadism", "sheep_goats"]
+      },
+      landform_soil: {
+        title: "地形・土壌",
+        description: "土地の形や土の性質。農業・集落・交通の成立条件に関わる。",
+        next: ["glacial_landform", "river"]
+      },
+      glacial_landform: {
+        title: "氷河地形",
+        description: "氷河の侵食や堆積によってできた地形。細かい堆積物の供給にも関係する。",
+        next: ["moraine", "outwash_plain"]
+      },
+      moraine: {
+        title: "モレーン",
+        description: "氷河が運んだ岩石や土砂が堆積したもの。氷河の移動や融解と関係する。",
+        next: ["loess"]
+      },
+      outwash_plain: {
+        title: "アウトウォッシュ平原",
+        description: "氷河の融水が運んだ砂や礫が堆積してできた平原。レスの材料供給とつながる。",
+        next: ["loess"]
+      },
+      loess: {
+        title: "レス",
+        description: "風で運ばれた細かい土が堆積したもの。肥沃な土壌をつくり、農業と結びつく。",
+        next: ["fertile_soil"]
+      },
+      fertile_soil: {
+        title: "肥沃な土壌",
+        description: "作物の生育に必要な養分を比較的多く含む土壌。農業生産に有利な条件になる。",
+        next: ["mixed_farming", "wheat"]
+      },
+      mixed_farming: {
+        title: "混合農業",
+        description: "作物栽培と家畜飼育を組み合わせる農業。ヨーロッパの温帯地域で代表的。",
+        next: ["europe"]
+      },
+      europe: {
+        title: "ヨーロッパ",
+        description: "温帯が広く、混合農業・酪農・小麦栽培などが見られる地域。",
+        next: []
+      },
+      marine_west_coast_climate: {
+        title: "西岸海洋性気候",
+        description: "偏西風と海洋の影響で、年較差が小さく湿潤な温帯気候。西ヨーロッパと関係が深い。",
+        next: ["dairy_farming", "mixed_farming"]
+      },
+      dairy_farming: {
+        title: "酪農",
+        description: "乳牛を飼育し、牛乳や乳製品を生産する農業。冷涼で湿潤な地域や大都市近郊と関係する。",
+        next: ["northwestern_europe", "large_city_market"]
+      },
+      northwestern_europe: {
+        title: "北西ヨーロッパ",
+        description: "西岸海洋性気候の影響が強い地域。酪農・混合農業・工業・都市と関連する。",
+        next: []
+      },
+      large_city_market: {
+        title: "大都市市場",
+        description: "人口が多く購買力のある市場。生鮮食品や乳製品の供給先として農業立地に影響する。",
+        next: []
+      },
+      river: {
+        title: "河川",
+        description: "水や土砂を運ぶ自然要素。沖積平野・三角州・農業・都市の立地と関係する。",
+        next: ["alluvial_plain"]
+      },
+      alluvial_plain: {
+        title: "沖積平野",
+        description: "河川が運んだ土砂が堆積してできた平野。農業や都市の立地と関係が深い。",
+        next: ["delta", "paddy_field"]
+      },
+      delta: {
+        title: "三角州",
+        description: "河川が海や湖に流れ込む場所で土砂が堆積してできる地形。稲作や人口集中と結びつきやすい。",
+        next: ["rice_cultivation", "high_population_density"]
+      },
+      religion: {
+        title: "宗教",
+        description: "地域の文化・食生活・都市景観・社会の特徴に影響する要素。",
+        next: ["islam", "hinduism", "buddhism", "christianity"]
+      },
+      islam: {
+        title: "イスラム教",
+        description: "西アジア・北アフリカ・中央アジア・東南アジアなどに広く分布する宗教。",
+        next: ["sunni", "shia"]
+      },
+      sunni: {
+        title: "スンナ派",
+        description: "イスラム教の多数派。西アジア・北アフリカ・東南アジアなどに広く分布する。",
+        next: ["west_asia"]
+      },
+      shia: {
+        title: "シーア派",
+        description: "イスラム教の一派。イランで多数派を占める点が地理でよく問われる。",
+        next: ["iran"]
+      },
+      west_asia: {
+        title: "西アジア",
+        description: "乾燥地域が広く、イスラム教・石油資源・遊牧などと関連が深い地域。",
+        next: []
+      },
+      iran: {
+        title: "イラン",
+        description: "西アジアの国。イスラム教シーア派が多数派である点が重要。",
+        next: []
+      },
+      hinduism: {
+        title: "ヒンドゥー教",
+        description: "インドを中心に信仰される宗教。牛を神聖視する考え方と関連する。",
+        next: ["india"]
+      },
+      india: {
+        title: "インド",
+        description: "南アジアの大国。ヒンドゥー教・稲作・人口集中などの観点で問われやすい。",
+        next: []
+      },
+      buddhism: {
+        title: "仏教",
+        description: "アジアに広く分布する宗教。地域によって大乗仏教・上座部仏教などに分かれる。",
+        next: ["mahayana_buddhism", "theravada_buddhism"]
+      },
+      mahayana_buddhism: {
+        title: "大乗仏教",
+        description: "東アジアで広く見られる仏教の系統。中国・朝鮮半島・日本などと関連する。",
+        next: []
+      },
+      theravada_buddhism: {
+        title: "上座部仏教",
+        description: "東南アジア大陸部で広く見られる仏教の系統。タイ・ミャンマーなどと関連する。",
+        next: []
+      },
+      christianity: {
+        title: "キリスト教",
+        description: "ヨーロッパ・南北アメリカ・オセアニアなどに広く分布する宗教。地域差も問われる。",
+        next: ["catholic", "protestant", "orthodox_church"]
+      },
+      catholic: {
+        title: "カトリック",
+        description: "キリスト教の一派。南ヨーロッパやラテンアメリカなどと関連して問われやすい。",
+        next: ["southern_europe", "latin_america"]
+      },
+      protestant: {
+        title: "プロテスタント",
+        description: "キリスト教の一派。北ヨーロッパや北アメリカなどと関連して問われやすい。",
+        next: ["northern_europe", "north_america"]
+      },
+      orthodox_church: {
+        title: "正教会",
+        description: "キリスト教の一派。ロシアや東ヨーロッパなどと関連して問われやすい。",
+        next: ["eastern_europe", "russia"]
+      },
+      southern_europe: {
+        title: "南ヨーロッパ",
+        description: "地中海沿岸を含む地域。カトリックや地中海性気候、地中海式農業と関連する。",
+        next: []
+      },
+      northern_europe: {
+        title: "北ヨーロッパ",
+        description: "プロテスタントの分布や福祉国家、冷涼な自然条件などと関連して問われる地域。",
+        next: []
+      },
+      eastern_europe: {
+        title: "東ヨーロッパ",
+        description: "正教会や旧社会主義圏、農業・工業地域の変化と関連して問われやすい地域。",
+        next: []
+      },
+      latin_america: {
+        title: "ラテンアメリカ",
+        description: "中南米地域。カトリック、スペイン語・ポルトガル語、植民地支配の歴史と関連する。",
+        next: []
+      },
+      north_america: {
+        title: "北アメリカ",
+        description: "アメリカ合衆国・カナダを含む地域。農業・工業・移民・都市など幅広く問われる。",
+        next: []
+      },
+      russia: {
+        title: "ロシア",
+        description: "ユーラシア北部に広がる国。正教会、資源、冷帯気候、人口分布などと関連する。",
+        next: []
+      },
+      urbanization: {
+        title: "都市化",
+        description: "人口や産業が都市に集中していく現象。発展途上国では急速に進むことがある。",
+        next: ["developing_countries", "developed_city", "metropolitan_area", "urban_structure"]
+      },
+      developing_countries: {
+        title: "発展途上国",
+        description: "経済発展の途中にある国々。人口増加・都市化・産業構造の変化と関連する。",
+        next: ["rapid_population_concentration", "megacity"]
+      },
+      rapid_population_concentration: {
+        title: "急速な人口集中",
+        description: "短期間で都市に人口が集まること。住宅・交通・衛生などの整備が追いつかない場合がある。",
+        next: ["rural_to_urban_migration", "housing_shortage"]
+      },
+      rural_to_urban_migration: {
+        title: "農村から都市への人口移動",
+        description: "雇用や教育機会を求めて農村から都市へ人が移動すること。発展途上国の都市化で重要。",
+        next: ["housing_shortage", "informal_settlement"]
+      },
+      housing_shortage: {
+        title: "住宅不足",
+        description: "都市人口の増加に住宅供給が追いつかない状態。スラムやインフォーマル居住地区と関係する。",
+        next: ["informal_settlement", "slum"]
+      },
+      informal_settlement: {
+        title: "インフォーマル居住地区",
+        description: "行政の正式な計画や土地制度の外側で形成された居住地区。水道・衛生・居住権の問題と関係する。",
+        next: ["favela", "slum", "infrastructure_shortage"]
+      },
+      slum: {
+        title: "スラム",
+        description: "住宅の耐久性・水道・衛生・居住空間・居住権などに問題を抱えやすい都市居住地区。",
+        next: ["infrastructure_shortage", "sanitation_problem"]
+      },
+      favela: {
+        title: "ファベーラ",
+        description: "ブラジルの大都市周辺や斜面などに形成されたインフォーマルな居住地区。",
+        next: ["brazil", "rio_de_janeiro"]
+      },
+      rio_de_janeiro: {
+        title: "リオデジャネイロ",
+        description: "ブラジルの大都市。ファベーラや都市景観、観光などと関連して問われやすい。",
+        next: []
+      },
+      infrastructure_shortage: {
+        title: "社会基盤の不足",
+        description: "道路・水道・下水道・電力など、都市生活を支える設備が不足すること。",
+        next: ["water_and_sewerage_shortage", "sanitation_problem"]
+      },
+      water_and_sewerage_shortage: {
+        title: "上下水道の不足",
+        description: "安全な水の供給や下水処理が不十分な状態。衛生問題と結びつきやすい。",
+        next: ["sanitation_problem"]
+      },
+      sanitation_problem: {
+        title: "衛生問題",
+        description: "水・下水・廃棄物処理などの不足により、生活環境や健康に悪影響が出る問題。",
+        next: ["urban_problem"]
+      },
+      megacity: {
+        title: "メガシティ",
+        description: "人口規模が非常に大きい都市。発展途上国の都市化と関連して問われやすい。",
+        next: ["developing_countries", "urban_problem"]
+      },
+      developed_city: {
+        title: "先進国の都市",
+        description: "都市化が早く進み、都心の衰退・郊外化・再開発などが問題になりやすい都市。",
+        next: ["suburbanization", "inner_city"]
+      },
+      suburbanization: {
+        title: "郊外化",
+        description: "住宅や商業施設などが都市中心部から郊外へ広がること。都心空洞化や通勤問題と関係する。",
+        next: ["downtown_hollowing", "bed_town", "metropolitan_area"]
+      },
+      downtown_hollowing: {
+        title: "都心空洞化",
+        description: "人口や商業機能が郊外へ移り、都心部の活力が低下する現象。インナーシティ問題と関係する。",
+        next: ["inner_city"]
+      },
+      inner_city: {
+        title: "インナーシティ",
+        description: "都市中心部やその周辺で、老朽住宅・工場跡地・失業・人口減少などが問題になる地区。",
+        next: ["old_housing", "factory_site", "unemployment", "redevelopment"]
+      },
+      old_housing: {
+        title: "老朽住宅",
+        description: "古くなり安全性や居住環境に問題が出やすい住宅。インナーシティ問題の一部になる。",
+        next: ["redevelopment"]
+      },
+      factory_site: {
+        title: "工場跡地",
+        description: "工場の移転や閉鎖後に残る土地。再開発の対象になりやすい。",
+        next: ["redevelopment"]
+      },
+      unemployment: {
+        title: "失業",
+        description: "働く意思があっても仕事に就けない状態。都市産業の変化や地域衰退と関係する。",
+        next: ["urban_problem"]
+      },
+      redevelopment: {
+        title: "再開発",
+        description: "老朽化した市街地や工場跡地などを整備し直すこと。地価上昇や住民移動につながることがある。",
+        next: ["gentrification", "land_price_rise"]
+      },
+      gentrification: {
+        title: "ジェントリフィケーション",
+        description: "低所得層の多い地区に高所得層や投資が流入し、地価・家賃上昇で従来の住民が住みにくくなる現象。",
+        next: ["land_price_rise", "rent_rise", "displacement"]
+      },
+      land_price_rise: {
+        title: "地価上昇",
+        description: "土地の価格が上がること。再開発や交通利便性の向上によって起こる場合がある。",
+        next: ["rent_rise"]
+      },
+      rent_rise: {
+        title: "家賃上昇",
+        description: "住居や店舗の賃料が上がること。ジェントリフィケーションによる住民転出と関係する。",
+        next: ["displacement"]
+      },
+      displacement: {
+        title: "住民の転出",
+        description: "地価や家賃の上昇などにより、従来の住民がその地域に住み続けにくくなること。",
+        next: ["urban_problem"]
+      },
+      metropolitan_area: {
+        title: "大都市圏",
+        description: "中心都市とその周辺地域が一体となった広い都市地域。郊外化や通勤圏の拡大と関係する。",
+        next: ["suburbanization", "sprawl", "commuting_zone"]
+      },
+      bed_town: {
+        title: "ベッドタウン",
+        description: "大都市へ通勤する人々が多く住む郊外の住宅地域。通勤距離の増加と関係する。",
+        next: ["commuting_distance_increase"]
+      },
+      commuting_zone: {
+        title: "通勤圏",
+        description: "中心都市へ日常的に通勤できる範囲。交通網の発達により広がることがある。",
+        next: ["commuting_distance_increase", "traffic_congestion"]
+      },
+      commuting_distance_increase: {
+        title: "通勤距離の増加",
+        description: "居住地が郊外へ広がり、職場までの移動距離が長くなること。交通渋滞と関係する。",
+        next: ["traffic_congestion"]
+      },
+      traffic_congestion: {
+        title: "交通渋滞",
+        description: "道路や交通機関に利用が集中し、移動に時間がかかる状態。大都市圏の代表的な都市問題。",
+        next: ["air_pollution"]
+      },
+      air_pollution: {
+        title: "大気汚染",
+        description: "自動車や工場、火力発電などにより大気環境が悪化する問題。都市問題や工業化と関係する。",
+        next: ["urban_problem"]
+      },
+      sprawl: {
+        title: "スプロール現象",
+        description: "市街地が計画性に乏しい形で郊外へ広がる現象。農地の宅地化や自動車依存と関係する。",
+        next: ["farmland_to_residential", "car_dependence"]
+      },
+      farmland_to_residential: {
+        title: "農地の宅地化",
+        description: "郊外の農地が住宅地へ変わること。スプロール現象や都市圏の拡大と関係する。",
+        next: ["car_dependence"]
+      },
+      car_dependence: {
+        title: "自動車依存",
+        description: "日常の移動を自動車に大きく頼る状態。郊外化・交通渋滞・大気汚染と結びつく。",
+        next: ["traffic_congestion", "air_pollution"]
+      },
+      urban_structure: {
+        title: "都市の内部構造",
+        description: "都市内部で都心・副都心・郊外などの機能が分かれて配置されるしくみ。",
+        next: ["city_center", "subcenter", "suburb"]
+      },
+      city_center: {
+        title: "都心",
+        description: "都市の中心部。業務・商業・行政などの機能が集まり、地価が高くなりやすい。",
+        next: ["central_management_function", "high_land_price", "high_rise_building"]
+      },
+      central_management_function: {
+        title: "中枢管理機能",
+        description: "企業本社・行政機関・金融機関など、意思決定や管理を担う機能。都心に集中しやすい。",
+        next: ["high_land_price"]
+      },
+      high_land_price: {
+        title: "地価が高い",
+        description: "土地の価格が高い状態。都心では土地を高度利用するため高層ビルが建ちやすい。",
+        next: ["high_rise_building"]
+      },
+      high_rise_building: {
+        title: "高層ビル",
+        description: "高い地価の場所で土地を効率的に使うために建てられやすい建物。都心景観と関係する。",
+        next: []
+      },
+      subcenter: {
+        title: "副都心",
+        description: "都心の機能を補う商業・業務地区。交通結節点の周辺に発達しやすい。",
+        next: ["commercial_business_function", "transport_node"]
+      },
+      commercial_business_function: {
+        title: "商業・業務機能",
+        description: "店舗・オフィス・サービス業などの都市機能。都心や副都心に集まりやすい。",
+        next: []
+      },
+      transport_node: {
+        title: "交通結節点",
+        description: "鉄道・道路・バスなど複数の交通が集まる場所。副都心や商業地が発達しやすい。",
+        next: []
+      },
+      suburb: {
+        title: "郊外",
+        description: "都市中心部の外側に広がる地域。住宅地・大型商業施設・ベッドタウンと関係する。",
+        next: ["residential_area", "bed_town"]
+      },
+      residential_area: {
+        title: "住宅地",
+        description: "住居が多く集まる地域。郊外ではベッドタウンとして発達することがある。",
+        next: ["bed_town"]
+      },
+      urban_problem: {
+        title: "都市問題",
+        description: "住宅不足、交通渋滞、環境悪化、衛生問題など都市集中に伴って起こる問題。",
+        next: []
+      },
+      industry: {
+        title: "工業",
+        description: "原料を加工して製品を生産する産業。立地条件・資源・市場・労働力と関係する。",
+        next: ["industrial_location", "steel_industry", "automobile_industry", "textile_industry", "high_tech_industry"]
+      },
+      industrial_location: {
+        title: "工業立地",
+        description: "工業がどこに立地するかを決める条件。原料・市場・労働力・交通・技術などが関係する。",
+        next: ["raw_material_oriented_industry", "market_oriented_industry", "labor_intensive_industry", "knowledge_intensive_industry"]
+      },
+      raw_material_oriented_industry: {
+        title: "原料指向型工業",
+        description: "重い原料や大量の原料を使うため、原料産地や輸入港に近い場所に立地しやすい工業。",
+        next: ["steel_industry", "coal", "iron_ore"]
+      },
+      market_oriented_industry: {
+        title: "市場指向型工業",
+        description: "消費地に近い場所に立地しやすい工業。食品工業などで重要になる。",
+        next: ["food_industry", "large_city_market"]
+      },
+      labor_intensive_industry: {
+        title: "労働集約型工業",
+        description: "多くの労働力を必要とする工業。繊維工業などで低賃金労働力と結びつきやすい。",
+        next: ["textile_industry", "low_wage_labor", "developing_countries"]
+      },
+      knowledge_intensive_industry: {
+        title: "知識集約型工業",
+        description: "研究開発・高度な技術・専門人材に強く依存する工業。先端技術産業と関係が深い。",
+        next: ["high_tech_industry", "university_research_institute", "silicon_valley"]
+      },
+      steel_industry: {
+        title: "鉄鋼業",
+        description: "鉄鉱石や石炭などを利用して鉄鋼を生産する工業。臨海部や資源産地と関係する。",
+        next: ["iron_ore", "coal", "coastal_industrial_area"]
+      },
+      coastal_industrial_area: {
+        title: "臨海部",
+        description: "海に面した地域。原料輸入や製品輸出に有利で、重化学工業が立地しやすい。",
+        next: ["raw_material_import", "product_export"]
+      },
+      raw_material_import: {
+        title: "原料輸入",
+        description: "工業原料を海外から輸入すること。臨海部の工業立地と関係する。",
+        next: ["coastal_industrial_area"]
+      },
+      product_export: {
+        title: "製品輸出",
+        description: "国内で加工した製品を海外へ売ること。港湾をもつ臨海部と結びつきやすい。",
+        next: []
+      },
+      automobile_industry: {
+        title: "自動車工業",
+        description: "多数の部品を組み立てる工業。部品工場・交通網・内陸部の工業地域と関係する。",
+        next: ["parts_factory", "transport_network", "inland_location"]
+      },
+      parts_factory: {
+        title: "部品工場",
+        description: "完成品に使う部品を生産する工場。自動車工業では関連工場の集積が重要。",
+        next: ["automobile_industry"]
+      },
+      transport_network: {
+        title: "交通網",
+        description: "道路・鉄道・港湾などの輸送のしくみ。工業立地や通勤圏の広がりに影響する。",
+        next: ["inland_location", "commuting_zone"]
+      },
+      inland_location: {
+        title: "内陸部",
+        description: "海から離れた地域。交通網が発達すると自動車工業なども立地しやすくなる。",
+        next: []
+      },
+      textile_industry: {
+        title: "繊維工業",
+        description: "衣服や布などを生産する工業。労働集約型工業として発展途上国と結びつきやすい。",
+        next: ["labor_intensive_industry", "low_wage_labor"]
+      },
+      low_wage_labor: {
+        title: "低賃金労働力",
+        description: "賃金水準が低い労働力。労働集約型工業の立地要因になることがある。",
+        next: ["developing_countries"]
+      },
+      high_tech_industry: {
+        title: "先端技術産業",
+        description: "電子機器・半導体・情報通信など、高度な技術や研究開発を必要とする産業。",
+        next: ["knowledge_intensive_industry", "university_research_institute", "silicon_valley", "rare_earth"]
+      },
+      university_research_institute: {
+        title: "大学・研究機関",
+        description: "高度な知識や人材、研究成果を生み出す場所。先端技術産業の立地と関係する。",
+        next: ["high_tech_industry", "silicon_valley"]
+      },
+      silicon_valley: {
+        title: "シリコンバレー",
+        description: "アメリカ西海岸の先端技術産業の集積地域。大学・研究機関・企業集積と関係する。",
+        next: []
+      },
+      food_industry: {
+        title: "食品工業",
+        description: "食品を加工・製造する工業。消費地に近い市場指向型工業として扱われることがある。",
+        next: ["market_oriented_industry", "large_city_market"]
+      },
+      resources: {
+        title: "資源",
+        description: "工業やエネルギー生産に利用される天然資源。産地・用途・貿易と結びつけて理解する。",
+        next: ["petroleum", "coal", "iron_ore", "bauxite", "copper", "nickel", "lithium", "cobalt", "diamond", "rare_earth"]
+      },
+      petroleum: {
+        title: "石油",
+        description: "重要なエネルギー資源。西アジア・OPEC・エネルギー輸出と関連して問われやすい。",
+        next: ["west_asia", "opec", "energy_export"]
+      },
+      opec: {
+        title: "OPEC",
+        description: "石油輸出国機構。石油産出国の協調やエネルギー輸出と関連する。",
+        next: ["energy_export"]
+      },
+      energy_export: {
+        title: "エネルギー輸出",
+        description: "石油や天然ガスなどのエネルギー資源を他国へ輸出すること。産油国経済と関係する。",
+        next: []
+      },
+      coal: {
+        title: "石炭",
+        description: "火力発電や鉄鋼業に使われる化石燃料。中国や大気汚染との関係でも問われる。",
+        next: ["china", "thermal_power_generation", "steel_industry"]
+      },
+      china: {
+        title: "中国",
+        description: "人口・工業・石炭利用・都市化など多くの分野で重要な国。",
+        next: []
+      },
+      thermal_power_generation: {
+        title: "火力発電",
+        description: "石炭・石油・天然ガスなどを燃料にする発電。大気汚染や二酸化炭素排出と関係する。",
+        next: ["air_pollution", "co2_emissions"]
+      },
+      co2_emissions: {
+        title: "二酸化炭素排出",
+        description: "化石燃料の燃焼などで二酸化炭素が出ること。地球温暖化の要因として扱われる。",
+        next: ["global_warming"]
+      },
+      global_warming: {
+        title: "地球温暖化",
+        description: "温室効果ガスの増加などにより地球全体の平均気温が上がる問題。海面上昇などと関係する。",
+        next: ["sea_level_rise"]
+      },
+      sea_level_rise: {
+        title: "海面上昇",
+        description: "地球温暖化などにより海面が上がる現象。低地や島しょ国への影響が問題になる。",
+        next: ["island_countries"]
+      },
+      island_countries: {
+        title: "島しょ国",
+        description: "島から成る国。海面上昇や観光、海洋資源などと関連して問われる。",
+        next: []
+      },
+      iron_ore: {
+        title: "鉄鉱石",
+        description: "鉄鋼の原料となる鉱産資源。オーストラリアやブラジルなどと関係する。",
+        next: ["australia", "brazil", "steel_industry"]
+      },
+      australia: {
+        title: "オーストラリア",
+        description: "鉄鉱石・石炭・ボーキサイトなどの資源輸出や乾燥地域、牧畜と関連して問われる国。",
+        next: []
+      },
+      bauxite: {
+        title: "ボーキサイト",
+        description: "アルミニウムの原料となる鉱石。熱帯の風化やオーストラリアなどと関連する。",
+        next: ["aluminum", "australia"]
+      },
+      aluminum: {
+        title: "アルミニウム",
+        description: "ボーキサイトからつくられる金属。軽く、輸送機械や包装材などに利用される。",
+        next: []
+      },
+      copper: {
+        title: "銅",
+        description: "電線や電子機器などに使われる金属資源。チリなどの産地と関連して問われやすい。",
+        next: ["chile", "electric_wire"]
+      },
+      chile: {
+        title: "チリ",
+        description: "南アメリカ西岸の国。銅やリチウム、乾燥地域と関連して問われやすい。",
+        next: []
+      },
+      electric_wire: {
+        title: "電線",
+        description: "電気を送るための線。銅の用途として重要。",
+        next: []
+      },
+      nickel: {
+        title: "ニッケル",
+        description: "ステンレス鋼や電気自動車電池に使われる金属資源。インドネシアやニューカレドニアと関係する。",
+        next: ["indonesia", "new_caledonia", "stainless_steel", "ev_battery"]
+      },
+      indonesia: {
+        title: "インドネシア",
+        description: "東南アジアの島国。ニッケル・油ヤシ・イスラム教人口などと関連して問われやすい。",
+        next: []
+      },
+      new_caledonia: {
+        title: "ニューカレドニア",
+        description: "南太平洋の地域。ニッケル資源と関連して問われることがある。",
+        next: []
+      },
+      stainless_steel: {
+        title: "ステンレス鋼",
+        description: "さびにくい鋼。ニッケルなどを利用してつくられる。",
+        next: []
+      },
+      ev_battery: {
+        title: "電気自動車電池",
+        description: "電気自動車に使われる蓄電池。ニッケル・リチウム・コバルトなどと関係する。",
+        next: ["nickel", "lithium", "cobalt"]
+      },
+      lithium: {
+        title: "リチウム",
+        description: "蓄電池に使われる金属資源。チリなどの塩湖資源と関連して問われやすい。",
+        next: ["chile", "salt_lake", "ev_battery"]
+      },
+      salt_lake: {
+        title: "塩湖",
+        description: "塩分を多く含む湖。乾燥地域ではリチウム資源と関連する場合がある。",
+        next: ["lithium", "dry_climate"]
+      },
+      cobalt: {
+        title: "コバルト",
+        description: "蓄電池などに使われる金属資源。コンゴ民主共和国と関連して問われやすい。",
+        next: ["democratic_republic_of_congo", "ev_battery"]
+      },
+      democratic_republic_of_congo: {
+        title: "コンゴ民主共和国",
+        description: "中部アフリカの国。コバルトや銅などの鉱産資源と関連して問われやすい。",
+        next: []
+      },
+      diamond: {
+        title: "ダイヤモンド",
+        description: "宝石用だけでなく工業用にも使われる鉱産資源。南部アフリカ・ロシア・カナダなどと関係する。",
+        next: ["southern_africa", "botswana", "russia", "canada", "industrial_diamond"]
+      },
+      southern_africa: {
+        title: "南部アフリカ",
+        description: "アフリカ南部の地域。ダイヤモンド・金・白金などの鉱産資源と関連して問われる。",
+        next: ["botswana", "south_africa"]
+      },
+      botswana: {
+        title: "ボツワナ",
+        description: "南部アフリカの国。ダイヤモンド資源と関連して問われやすい。",
+        next: []
+      },
+      south_africa: {
+        title: "南アフリカ共和国",
+        description: "南部アフリカの国。鉱産資源や工業、都市、歴史的背景と関連して問われる。",
+        next: []
+      },
+      canada: {
+        title: "カナダ",
+        description: "北アメリカ北部の国。資源・林業・小麦・寒冷な自然条件などと関連する。",
+        next: []
+      },
+      industrial_diamond: {
+        title: "工業用ダイヤモンド",
+        description: "硬さを利用して研磨・切削などに使われるダイヤモンド。工業用途と関連する。",
+        next: ["polishing_cutting"]
+      },
+      polishing_cutting: {
+        title: "研磨・切削",
+        description: "材料を削ったり磨いたりする加工。工業用ダイヤモンドの用途として重要。",
+        next: []
+      },
+      rare_earth: {
+        title: "レアアース",
+        description: "先端技術産業に使われる希少な金属元素群。電子機器や磁石などと関係する。",
+        next: ["china", "high_tech_industry", "electronic_devices"]
+      },
+      electronic_devices: {
+        title: "電子機器",
+        description: "スマートフォンやコンピュータなどの機器。レアアースや先端技術産業と関係する。",
+        next: ["high_tech_industry"]
+      }
+    };
+
+    const routes = [
+      {
+        title: "乾燥帯と綿花",
+        start: "climate",
+        preview: "気候 → 乾燥帯 → 灌漑農業 → 綿花 → 塩害 → アラル海問題"
+      },
+      {
+        title: "モンスーンと稲作",
+        start: "monsoon",
+        preview: "モンスーン → 高温多雨 → 稲作 → 水田 → 人口密度が高い地域"
+      },
+      {
+        title: "氷河地形と農業",
+        start: "landform_soil",
+        preview: "地形・土壌 → 氷河地形 → レス → 肥沃な土壌 → 混合農業"
+      },
+      {
+        title: "地中海式農業",
+        start: "mediterranean_climate",
+        preview: "地中海性気候 → 地中海式農業 → オリーブ・ぶどう・柑橘類"
+      },
+      {
+        title: "イスラム教の分布",
+        start: "religion",
+        preview: "宗教 → イスラム教 → スンナ派 / シーア派 → 地域"
+      },
+      {
+        title: "河川と人口集中",
+        start: "river",
+        preview: "河川 → 沖積平野 → 三角州 → 稲作 → 人口密度が高い地域"
+      },
+      {
+        title: "熱帯と商品作物",
+        start: "tropical_climate",
+        preview: "熱帯 → 熱帯雨林 → プランテーション農業 → 天然ゴム・油ヤシ・カカオ"
+      },
+      {
+        title: "西岸海洋性気候と酪農",
+        start: "marine_west_coast_climate",
+        preview: "西岸海洋性気候 → 酪農 → 北西ヨーロッパ / 大都市市場"
+      },
+      {
+        title: "キリスト教の地域差",
+        start: "christianity",
+        preview: "キリスト教 → カトリック / プロテスタント / 正教会 → 地域"
+      },
+      {
+        title: "都市化とスラム",
+        start: "urbanization",
+        preview: "都市化 → 発展途上国 → 急速な人口集中 → 住宅不足 → ファベーラ"
+      },
+      {
+        title: "インナーシティと再開発",
+        start: "developed_city",
+        preview: "先進国の都市 → 郊外化 → 都心空洞化 → インナーシティ → 再開発"
+      },
+      {
+        title: "ジェントリフィケーション",
+        start: "inner_city",
+        preview: "インナーシティ → 再開発 → ジェントリフィケーション → 家賃上昇"
+      },
+      {
+        title: "大都市圏の拡大",
+        start: "metropolitan_area",
+        preview: "大都市圏 → 郊外化 → ベッドタウン → 通勤距離の増加 → 交通渋滞"
+      },
+      {
+        title: "都市の内部構造",
+        start: "urban_structure",
+        preview: "都市の内部構造 → 都心 / 副都心 / 郊外 → 都市機能"
+      },
+      {
+        title: "工業立地",
+        start: "industry",
+        preview: "工業 → 工業立地 → 原料指向型 / 市場指向型 / 労働集約型"
+      },
+      {
+        title: "先端技術産業",
+        start: "knowledge_intensive_industry",
+        preview: "知識集約型工業 → 先端技術産業 → 大学・研究機関 → シリコンバレー"
+      },
+      {
+        title: "石油と西アジア",
+        start: "resources",
+        preview: "資源 → 石油 → 西アジア → OPEC → エネルギー輸出"
+      },
+      {
+        title: "ニッケルと電池",
+        start: "nickel",
+        preview: "ニッケル → インドネシア / ニューカレドニア → 電気自動車電池"
+      },
+      {
+        title: "ダイヤモンド",
+        start: "diamond",
+        preview: "ダイヤモンド → 南部アフリカ → ボツワナ / 南アフリカ"
+      },
+      {
+        title: "リチウムと電池",
+        start: "lithium",
+        preview: "リチウム → チリ → 塩湖 → 電気自動車電池"
+      }
+    ];
+
+    let path = [];
+
+    const card = document.getElementById("card");
+    const breadcrumb = document.getElementById("breadcrumb");
+    const progressBar = document.getElementById("progressBar");
+    const countText = document.getElementById("countText");
+    const backBtn = document.getElementById("backBtn");
+    const homeBtn = document.getElementById("homeBtn");
+
+    function startAt(id) {
+      path = [id];
+      render();
+    }
+
+    function moveTo(id) {
+      path.push(id);
+      render();
+    }
+
+    function goBack() {
+      if (path.length > 1) {
+        path.pop();
+        render();
+      } else {
+        path = [];
+        render();
+      }
+    }
+
+    function goHome() {
+      path = [];
+      render();
+    }
+
+    function jumpTo(index) {
+      path = path.slice(0, index + 1);
+      render();
+    }
+
+    function renderBreadcrumb() {
+      breadcrumb.innerHTML = "";
+
+      if (path.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "empty-crumb";
+        empty.textContent = "ルートを選んで開始";
+        breadcrumb.appendChild(empty);
+        return;
+      }
+
+      path.forEach((id, index) => {
+        const item = document.createElement("button");
+        item.className = "crumb";
+        item.textContent = elements[id].title;
+        item.addEventListener("click", () => jumpTo(index));
+        breadcrumb.appendChild(item);
+
+        if (index < path.length - 1) {
+          const sep = document.createElement("span");
+          sep.className = "separator";
+          sep.textContent = "›";
+          breadcrumb.appendChild(sep);
+        }
+      });
+
+      requestAnimationFrame(() => {
+        breadcrumb.scrollLeft = breadcrumb.scrollWidth;
+      });
+    }
+
+    function renderHome() {
+      card.innerHTML = `
+        <div>
+          <span class="tag">入口</span>
+          <h2 class="current-title">どのルートから見る？</h2>
+          <p class="description">要素をタップすると、関係する次の要素へ進みます。上のルート表示を押すと、その地点まで戻れます。</p>
+        </div>
+        <div class="home-grid">
+          ${routes.map((route, index) => `
+            <button class="route-btn" data-route-index="${index}">
+              <span class="route-title">${route.title}</span>
+              <span class="route-preview">${route.preview}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+
+      card.querySelectorAll(".route-btn").forEach(button => {
+        button.addEventListener("click", () => {
+          const route = routes[Number(button.dataset.routeIndex)];
+          startAt(route.start);
+        });
+      });
+    }
+
+    function renderElement() {
+      const currentId = path[path.length - 1];
+      const current = elements[currentId];
+      const nextIds = current.next || [];
+
+      card.innerHTML = `
+        <div>
+          <span class="tag">現在の要素</span>
+          <h2 class="current-title">${current.title}</h2>
+          <p class="description">${current.description}</p>
+        </div>
+        <div class="choice-area">
+          <div class="choice-label">次に見る要素</div>
+          <div class="choices">
+            ${nextIds.length > 0
+              ? nextIds.map(id => `<button class="choice" data-next-id="${id}">${elements[id].title}</button>`).join("")
+              : `<button class="choice no-next" disabled>ここで終了</button>`
+            }
+          </div>
+        </div>
+      `;
+
+      card.querySelectorAll(".choice[data-next-id]").forEach(button => {
+        button.addEventListener("click", () => moveTo(button.dataset.nextId));
+      });
+    }
+
+    function renderProgress() {
+      const total = Math.max(path.length, 1);
+      const percent = path.length === 0 ? 0 : Math.min(100, (path.length / 7) * 100);
+      progressBar.style.width = `${percent}%`;
+      countText.textContent = `${path.length} 要素`;
+    }
+
+    function render() {
+      renderBreadcrumb();
+      if (path.length === 0) {
+        renderHome();
+      } else {
+        renderElement();
+      }
+      renderProgress();
+    }
+
+    backBtn.addEventListener("click", goBack);
+    homeBtn.addEventListener("click", goHome);
+
+    render();
+  </script>
+</body>
+</html>
